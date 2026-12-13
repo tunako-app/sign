@@ -1,0 +1,10 @@
+node_modules
+dist
+web/dist
+*.log
+.env
+.env.dev
+web/public/
+sealer/.venv/
+sealer/__pycache__/
+__pycache__/

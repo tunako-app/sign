@@ -1,0 +1,40 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The shared services (PostgreSQL, NATS, OpenFGA) and the authorization model come from the platform.
+      - uses: actions/checkout@v4
+        with:
+          repository: tunako-app/platform
+          path: platform
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Start the shared services
+        working-directory: platform
+        run: npm ci && npm run stack:services && npm run seed
+      # The sealer (pyHanko): its own tests, then the server the integration tests sign with.
+      - name: Start the sealer
+        run: |
+          python -m venv sealer/.venv
+          sealer/.venv/bin/pip install -r sealer/requirements.txt
+          (cd sealer && ../sealer/.venv/bin/python -W ignore -m unittest -v)
+          node dev/env.mjs
+          (cd sealer && nohup ../sealer/.venv/bin/python -W ignore app.py > ../sealer.log 2>&1 &)
+          for i in $(seq 1 30); do curl -sf localhost:5150/health && break; sleep 1; done
+      - run: npm ci
+      - run: npm run build
+      - run: npx tsc -p web/tsconfig.json
+      - run: npx biome ci .
+      - run: npm test
+        env:
+          PLATFORM_DIR: ${{ github.workspace }}/platform

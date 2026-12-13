@@ -1,0 +1,5 @@
+# Pinned: this is what signs. Bump on purpose, run `npm test` (it validates the output with pyHanko).
+pyHanko==0.38.2
+pyhanko-certvalidator==0.33.1
+Pillow==13.0.0
+cryptography==51.0.1
