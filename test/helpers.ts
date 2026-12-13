@@ -180,6 +180,8 @@ export class FakeDrive extends Fake {
   files = new Map<string, DFile>();
   locks: DLock[] = [];
   readers = new Set<string>();
+  /** What the sender shared: a colleague who signs reads the frozen PDF with their own token. */
+  shares: Array<{ fileId: string; userId: string; role: string; by: string }> = [];
   n = 0;
 
   constructor(private readonly org: string) {
@@ -215,6 +217,11 @@ export class FakeDrive extends Fake {
       if ((x = m(/^\/api\/files\/([^/]+)(?:\/versions\/\d+)?\/download$/))) {
         const f = self.files.get(x[1]);
         return f ? send(200, f.bytes, f.mimeType) : send(404);
+      }
+      if ((x = m(/^\/api\/files\/([^/]+)\/shares$/)) && req.method === 'POST') {
+        const b = JSON.parse(raw.toString());
+        self.shares.push({ fileId: x[1], userId: b.userId, role: b.role, by: actAs ?? 'caller' });
+        return send(204);
       }
       if ((x = m(/^\/api\/files\/([^/]+)\/locks$/)) && req.method === 'POST') {
         const f = self.files.get(x[1]);

@@ -137,6 +137,31 @@ describe('requests', () => {
     expect(t.drive.locks.filter((l) => l.fileId === notPdf.id)).toHaveLength(0);
   });
 
+  it('keeps the source file that a caller who made the PDF itself (Docs) names', async () => {
+    const source = t.drive.put('Devis.odt', Buffer.from('odt'), 'application/vnd.oasis.opendocument.text');
+    const pdf = t.drive.put('Devis, pour signature.pdf');
+    const d = await t.post('alice', '/api/requests', {
+      fileUrn: t.drive.urn(pdf),
+      sourceFileUrn: t.drive.urn(source),
+      signers: [{ name: 'Client', email: 'client@verdier.example', role: 'signer', step: 1 }],
+    });
+    expect(d.status, JSON.stringify(d.body)).toBe(201);
+    expect(d.body.document).toMatchObject({
+      converted: false,
+      fileUrn: t.drive.urn(pdf),
+      sourceFileUrn: t.drive.urn(source),
+    });
+    // A file that is not a Drive file is refused; one the sender may not view too.
+    expect(
+      (
+        await t.post('alice', '/api/requests', {
+          fileUrn: t.drive.urn(pdf),
+          sourceFileUrn: 'urn:tunako:acme:crm:account:a1',
+        })
+      ).status,
+    ).toBe(400);
+  });
+
   it('answers a retry with the same idempotency key with the first draft', async () => {
     const file = t.drive.put('C.pdf');
     const a = await t.post('alice', '/api/requests', { fileUrn: t.drive.urn(file), idempotencyKey: 'crm-1' });

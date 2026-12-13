@@ -52,6 +52,11 @@ export class Drive {
 
   file = (auth: DriveAuth, id: string) => this.json<DriveFile>(auth, 'GET', `/api/files/${enc(id)}`);
 
+  /** Shares a file with a user (the owner's call, idempotent): `reader` reads and downloads, nothing more. */
+  async share(auth: DriveAuth, id: string, userId: string, role: 'reader' = 'reader'): Promise<void> {
+    await this.req(auth, 'POST', `/api/files/${enc(id)}/shares`, { json: { userId, role } });
+  }
+
   async download(auth: DriveAuth, id: string, version?: number): Promise<Buffer> {
     const path = version
       ? `/api/files/${enc(id)}/versions/${version}/download`

@@ -349,6 +349,7 @@ export class Requests {
       id,
       b.fileUrn,
       typeof b.version === 'number' ? b.version : undefined,
+      typeof b.sourceFileUrn === 'string' ? b.sourceFileUrn : undefined,
     );
     const email = caller.email ?? (await this.directory.byId(caller.user.id))?.email ?? null;
     try {

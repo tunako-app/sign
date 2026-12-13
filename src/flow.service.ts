@@ -123,6 +123,11 @@ export class Flow {
     await this.access.write(
       signers.filter((s) => s.user_id).map((s) => this.access.roleTuple(id, s.role, s.user_id as string)),
     );
+    await this.docs.shareWith(
+      caller,
+      r.doc.fileId,
+      signers.flatMap((s) => (s.user_id ? [s.user_id] : [])),
+    );
     const due = sent.due_at as Date;
     const event = await this.mail.deadlineEvent(
       caller.bearer,
@@ -444,7 +449,10 @@ export class Flow {
     const tuples = [];
     if (old.user_id && old.role !== 'copy') tuples.push(this.access.roleTuple(id, old.role, old.user_id));
     await this.access.remove(tuples);
-    if (p.userId) await this.access.write([this.access.roleTuple(id, old.role, p.userId)]);
+    if (p.userId) {
+      await this.access.write([this.access.roleTuple(id, old.role, p.userId)]);
+      await this.docs.shareWith(caller, r.doc.fileId, [p.userId]);
+    }
     void fresh;
     // The new person is invited when the old one was already (or when the step is the current one).
     await this.inviteStep((await this.requests.row(id)) as RequestRow);

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { parseUrn } from '@tunako/contracts';
 import { Apps, Fga } from '@tunako/nest';
 import type { Caller } from './caller';
@@ -37,6 +37,8 @@ const MAX = 200 * MB;
  */
 @Injectable()
 export class Documents {
+  private readonly log = new Logger('Documents');
+
   constructor(
     private readonly drive: Drive,
     private readonly docs: DocsClient,
@@ -46,7 +48,18 @@ export class Documents {
     private readonly urns: Urns,
   ) {}
 
-  async freeze(caller: Caller, requestId: string, fileUrn: string, version?: number): Promise<Doc> {
+  /**
+   * `sourceFileUrn` is for a caller that made the PDF itself (Docs freezes a copy of the document it sends): the
+   * request then still says which file it is about, so Docs can lock that document and the others can follow it.
+   * Ignored when Sign converts an Office file (the file picked is then the source anyway).
+   */
+  async freeze(
+    caller: Caller,
+    requestId: string,
+    fileUrn: string,
+    version?: number,
+    sourceFileUrn?: string,
+  ): Promise<Doc> {
     const p = parseUrn(fileUrn);
     if (p?.app !== 'drive' || p.type !== 'file') bad('fileUrn is not a Drive file');
     const mine: DriveAuth = { bearer: caller.bearer };
@@ -60,6 +73,13 @@ export class Documents {
     let converted = false;
     if (isPdf) {
       pdf = { id: file.id, name: file.name, version: wanted, folderId: file.folderId ?? '' };
+      if (sourceFileUrn) {
+        const s = parseUrn(sourceFileUrn);
+        if (s?.app !== 'drive' || s.type !== 'file') bad('sourceFileUrn is not a Drive file');
+        // The caller may view it (Drive answers 403 or 404 otherwise): a request cannot name a file nobody lets them see.
+        const origin = await this.file(mine, s.id);
+        source = { urn: sourceFileUrn, version: origin.version ?? 1 };
+      }
     } else {
       if (!OFFICE.test(file.name) || !this.apps.isEnabled('docs'))
         coded(415, 'not-a-pdf', 'only a PDF can be signed (without Docs no conversion is possible)');
@@ -109,6 +129,22 @@ export class Documents {
       if (err instanceof UpstreamError && err.app === 'Sealer' && err.status === 422)
         coded(415, 'not-a-pdf', 'the file is not a readable PDF');
       throw err;
+    }
+  }
+
+  /**
+   * The colleagues of a request read the frozen PDF with their own token (the signing page downloads it from Drive,
+   * so Drive's rules decide): the sender, who owns it, shares it with them as readers. A refusal (the sender only
+   * edits the file) is logged and does not stop the sending: that colleague then cannot open the PDF.
+   */
+  async shareWith(caller: Caller, fileId: string, userIds: string[]): Promise<void> {
+    for (const userId of new Set(userIds)) {
+      if (userId === caller.user.id) continue;
+      try {
+        await this.drive.share({ bearer: caller.bearer }, fileId, userId);
+      } catch (err) {
+        this.log.warn(`${userId} cannot read the frozen file ${fileId}: ${(err as Error).message}`);
+      }
     }
   }
 

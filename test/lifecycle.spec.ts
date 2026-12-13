@@ -40,6 +40,8 @@ describe('a request from the draft to the sealed PDF', () => {
     expect(camille.link).toMatch(/^http:\/\/sign\.test\/s\/.{43}/);
     expect(camille.state).toBe('notified');
     expect(sent.body.signers.find((s: any) => s.name === 'Bob Durand').state).toBe('waiting');
+    // Bob reads the frozen PDF with his own token: the sender shared it with him, as a reader, and with nobody else.
+    expect(t.drive.shares).toEqual([{ fileId: file.id, userId: 'bob', role: 'reader', by: 'caller' }]);
     expect(t.mail.to_('camille@client.test')).toHaveLength(1);
     expect(t.mail.to_('camille@client.test')[0].from).toBe('alice@acme.test');
     expect(t.mail.to_('bob@acme.test')).toHaveLength(0);
