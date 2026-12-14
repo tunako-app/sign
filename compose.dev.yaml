@@ -1,0 +1,11 @@
+# Development sealer for Tunako Sign: pyHanko behind a tiny HTTP server, on 127.0.0.1:5150. It is stateless: the
+# organization certificate and every PDF travel in the request, so there is no volume and nothing to back up.
+# `npm run dev:sealer` runs the same code from sealer/.venv without Docker, which is what the tests use here.
+name: tunako-sign-dev
+services:
+  sealer:
+    build: ./sealer
+    environment:
+      SEALER_TOKEN: ${SEALER_TOKEN:-}
+    ports:
+      - "127.0.0.1:${SEALER_PORT:-5150}:5150"

@@ -7,16 +7,42 @@
 
 **Electronic signature of documents.** Tunako Sign is one of the sixteen apps of [Tunako](https://tunako-app.github.io/landing/), a suite of business apps with one account, one look, and links between the apps instead of copies, made by the team behind [Invoicerr](https://invoicerr.app).
 
-> [!NOTE]
-> Tunako Sign is planned. There is no code to run yet, and nothing here is a promise of a date.
+## What works now
 
-## What it will do
+- Drafts from a Drive file (a PDF, or an Office file converted by Docs), the Drive version frozen with a lock, signers in steps (sequential, parallel, stepped), reviewers and copy recipients, fields placed on the pages, message, deadline, reminders.
+- Signing by a colleague (passkey step-up through ID) and by an outside person (unique link, one-time code by mail or SMS, drawn, typed or imported mark, five languages).
+- Reminders, expiry, cancellation, replacing a signer, refusal with a reason (a task for the sender), ceilings per amount.
+- The result: one PAdES signature (pyHanko, in `sealer/`) with the organization certificate (self-signed when none), optional RFC 3161 time stamp, the signed PDF and a proof (PDF and JSON) in Drive, locked, mailed to everybody.
+- Events through the outbox, the card, the To do list, search, an administration screen, an export as a ZIP.
 
-- Send a frozen Drive document to one or several signers, in order
-- Reminders until everyone has signed
-- The signed original and its proof archived in Drive
+Not yet: templates and mass sending, prefilled fields, annexes, internal pre-validation, delegation, the verification page, brand and domain, per document type level, API keys and webhooks (V2 in the contract); advanced and qualified levels need a trust provider.
 
-It is meant to replace: DocuSign, Adobe Acrobat Sign, Yousign.
+## Run it
+
+You need Node 22.22+ or 24.15+, Python 3.13, and the platform stack running (`npm run stack:services && npm run seed` in [tunako-app/platform](https://github.com/tunako-app/platform): PostgreSQL :5132, NATS :5122, OpenFGA :5180).
+
+```bash
+python3 -m venv sealer/.venv && sealer/.venv/bin/pip install -r sealer/requirements.txt
+npm install && npm run dev:env     # .env.dev: random secrets, gitignored
+npm run dev:sealer                 # the signing sidecar on 127.0.0.1:5150 (or: docker compose -f compose.dev.yaml up -d --build)
+npm run build && npm start         # :5115
+npm test                           # needs the stack and the sealer
+npm run shots                      # browser walk with fakes: screenshots of every main screen
+```
+
+The sealer is a child process in development and its own small image in production (`sealer/Dockerfile`): it is stateless and Python, while Sign stays one Node image.
+
+## Environment
+
+| Variable | Default | What it is |
+| --- | --- | --- |
+| `TUNAKO_ORG`, `NATS_URL`, `OPENFGA_URL`, `OIDC_ISSUER`, `APP_URL_<APP>`, `DATABASE_URL` | as in the platform | the shared services and the other apps |
+| `SIGN_SECRET_KEY` | required | 32 random bytes in base64: encrypts signing links, the seal and the SMS key |
+| `SIGN_SERVICE_TOKEN` | none | token of Sign's ID service account (`drive:act-as`, `mail:sender`, Tasks): without it Sign cannot write to Drive for external signers or send mail |
+| `SEALER_URL`, `SEALER_TOKEN` | `http://127.0.0.1:5150`, none | the sealer and its shared secret |
+| `SIGN_SEAL_P12_FILE`, `SIGN_SEAL_PASSPHRASE` | none | the organization seal until Vault exists; otherwise Sign makes a self-signed one |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE`, `SMTP_FROM` | none | plain SMTP, used when Mail is off |
+| `SIGN_JOBS` | on | `off` stops the minute timer (tests) |
 
 ## How it fits in the suite
 
@@ -53,4 +79,4 @@ The signature line under the document. Every Tunako app cuts the same rounded pl
 
 ## Licence
 
-No licence has been chosen for this repository yet. The Tunako name and logos are not licensed for reuse.
+AGPL-3.0, see `LICENSE`. The Tunako name and logos are not licensed for reuse.
