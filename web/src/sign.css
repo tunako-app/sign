@@ -1,8 +1,20 @@
 /* Tunako Sign: the look of the mockups, in the Récif tokens of @tunako/ui. Classes start with `sg-`. */
+/* The frame is the window: the Tunako bar and the app header stay put, only the content scrolls (a phone keeps the
+   document scroll, its tab bar is fixed to the window). `dvh` is the visible height, which `vh` is not on a browser
+   whose toolbar comes and goes. */
 .sg-shell {
   min-height: 100%;
   height: auto;
   background: var(--background);
+}
+@media (min-width: 640px) {
+  .sg-shell {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+    /* A visually hidden label placed against the document would escape this overflow and scroll it again. */
+    position: relative;
+  }
 }
 .sg-appbar {
   display: flex;
@@ -13,6 +25,7 @@
   border-bottom: 1px solid var(--border);
   min-height: 56px;
   overflow-x: auto;
+  flex: none;
 }
 .sg-appbar__name {
   display: inline-flex;
@@ -53,6 +66,15 @@
 .sg-main {
   width: 100%;
   flex: 1;
+}
+@media (min-width: 640px) {
+  /* The page inside is capped and centred; this element is full width so that its scrollbar is the window's.
+     `min-height: 0` lets the flex item shrink below its content, which is what makes it scroll. */
+  .sg-main {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: auto;
+  }
 }
 .sg-page {
   max-width: 1376px;
