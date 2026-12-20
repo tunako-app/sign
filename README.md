@@ -44,6 +44,14 @@ The sealer is a child process in development and its own small image in producti
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE`, `SMTP_FROM` | none | plain SMTP, used when Mail is off |
 | `SIGN_JOBS` | on | `off` stops the minute timer (tests) |
 
+## Image
+
+Pushing a tag `v*` (for example `git tag v2026.12.1 && git push origin v2026.12.1`) runs `.github/workflows/release.yml`,
+which publishes `ghcr.io/tunako-app/sign:<version>` and `:latest` for `linux/amd64` and `linux/arm64`, with a provenance
+attestation. The image listens on port 5115.
+The signing sidecar (`sealer/`) is published the same way as `ghcr.io/tunako-app/sign-sealer`.
+
+
 ## How it fits in the suite
 
 - One account for every app, through [Tunako ID](https://github.com/tunako-app/id).
